@@ -13,7 +13,7 @@ on:
 env:
   APP_NAME: OMNIUM Text Editor       # Window title & Android display name
   BINARY_NAME: axmolotl              # Windows .exe name (no spaces)
-  PACKAGE_ID: com.yourname.axmolotl  # Android package / applicationId
+  PACKAGE_ID: com.lion.omnium        # Android package / applicationId
   VERSION_NAME: 1.0.0                # Version string (Windows & Android)
   VERSION_CODE: 1                    # Android integer version code
   AXMOL_BRANCH: release/2.x          # Axmol v2 LTS branch
@@ -147,7 +147,7 @@ jobs:
         run: |
           export AX_ROOT="$(realpath ../axmol)"
           export PATH="$AX_ROOT/tools/cmdline:$PATH"
-          axmol build -p android -a arm64-v8a || (sleep 15 && axmol build -p android -a arm64-v8a)
+          axmol build -p android -a arm64 || (sleep 15 && axmol build -p android -a arm64)
 
       - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
