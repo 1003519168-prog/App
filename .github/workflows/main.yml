@@ -11,12 +11,12 @@ on:
 # SINGLE SOURCE OF TRUTH — Edit metadata here
 # ==========================================
 env:
-  APP_NAME: Axmolotl                # Window title & Android display name
-  BINARY_NAME: axmolotl             # Windows .exe name (no spaces)
-  PACKAGE_ID: com.yourname.axmolotl # Android package / applicationId
-  VERSION_NAME: 1.0.0               # Version string (Windows & Android)
-  VERSION_CODE: 1                   # Android integer version code
-  AXMOL_BRANCH: release/2.x         # Axmol v2 LTS branch
+  APP_NAME: OMNIUM Text Editor       # Window title & Android display name
+  BINARY_NAME: axmolotl              # Windows .exe name (no spaces)
+  PACKAGE_ID: com.yourname.axmolotl  # Android package / applicationId
+  VERSION_NAME: 1.0.0                # Version string (Windows & Android)
+  VERSION_CODE: 1                    # Android integer version code
+  AXMOL_BRANCH: release/2.x          # Axmol v2 LTS branch
 
 jobs:
   build-windows:
@@ -28,17 +28,16 @@ jobs:
       - name: Apply Metadata (Windows & CMake)
         shell: pwsh
         run: |
-          # Update CMake binary/project name
           if (Test-Path "CMakeLists.txt") {
             (Get-Content "CMakeLists.txt") -replace 'set\(APP_NAME .*?\)', "set(APP_NAME $env:BINARY_NAME)" | Set-Content "CMakeLists.txt"
           }
-          # Update Desktop window title in AppDelegate.cpp
           if (Test-Path "Source/AppDelegate.cpp") {
             (Get-Content "Source/AppDelegate.cpp") -replace 'createWithRect\(".*?"', "createWithRect(`"$env:APP_NAME`"" | Set-Content "Source/AppDelegate.cpp"
           }
-          # Update Windows .rc version & product name if present
+          if (Test-Path "Source/main.cpp") {
+            (Get-Content "Source/main.cpp") -replace 'createWithRect\(".*?"', "createWithRect(`"$env:APP_NAME`"" | Set-Content "Source/main.cpp"
+          }
           if (Test-Path "proj.win32/game.rc") {
-            $winVer = "$env:VERSION_NAME.0" -replace '\.', ','
             $rc = Get-Content "proj.win32/game.rc"
             $rc = $rc -replace '("FileDescription",\s*)".*?"', "`$1`"$env:APP_NAME`""
             $rc = $rc -replace '("ProductName",\s*)".*?"', "`$1`"$env:APP_NAME`""
@@ -84,15 +83,12 @@ jobs:
       - name: Apply Metadata (Android & CMake)
         shell: bash
         run: |
-          # Update CMake binary/project name
           if [ -f "CMakeLists.txt" ]; then
             sed -i "s/set(APP_NAME .*)/set(APP_NAME ${BINARY_NAME})/g" CMakeLists.txt
           fi
-          # Update Android app display name
           if [ -f "proj.android/app/res/values/strings.xml" ]; then
             sed -i "s|<string name=\"app_name\">.*</string>|<string name=\"app_name\">${APP_NAME}</string>|g" proj.android/app/res/values/strings.xml
           fi
-          # Update Android package ID, versionName, and versionCode
           if [ -f "proj.android/app/build.gradle" ]; then
             sed -i "s|applicationId \".*\"|applicationId \"${PACKAGE_ID}\"|g" proj.android/app/build.gradle
             sed -i "s|versionName \".*\"|versionName \"${VERSION_NAME}\"|g" proj.android/app/build.gradle
@@ -105,6 +101,31 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: 'gradle'
+
+      - name: Use Google Maven Central Mirror (Avoid 429)
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          allprojects {
+              buildscript {
+                  repositories {
+                      all { ArtifactRepository repo ->
+                          if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org/maven2")) {
+                              repo.url = "https://maven-central.storage-download.googleapis.com/maven2/"
+                          }
+                      }
+                  }
+              }
+              repositories {
+                  all { ArtifactRepository repo ->
+                      if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org/maven2")) {
+                          repo.url = "https://maven-central.storage-download.googleapis.com/maven2/"
+                      }
+                  }
+              }
+          }
+          EOF
 
       - name: Cache Axmol Engine
         id: cache-axmol-android
@@ -126,7 +147,7 @@ jobs:
         run: |
           export AX_ROOT="$(realpath ../axmol)"
           export PATH="$AX_ROOT/tools/cmdline:$PATH"
-          axmol build -p android -a arm64-v8a
+          axmol build -p android -a arm64-v8a || (sleep 15 && axmol build -p android -a arm64-v8a)
 
       - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
